@@ -58,7 +58,7 @@ local Locales = {
         bloom = "BLOOM", brightness = "Brightness", contrast = "Contrast", saturation = "Saturation",
         bloom_int = "Intensity", bloom_size = "Size", lang = "LANGUAGE", audio = "AUDIO", audio_toggle = "UI Sounds",
         fog = "FOG", custom_shader = "CUSTOM SHADER", motion_blur = "Motion Blur", motion_blur_strength = "Motion Blur Strength",
-        fog_start = "Fog Start", fog_end = "Fog End", atm_density = "Atmosphere Density", atm_haze = "Atmosphere Haze",
+        fog_start = "Fog Start", fog_end = "Fog End", render_distance = "Render Distance", fog_toggle = "Fog Enabled", atm_density = "Atmosphere Density", atm_haze = "Atmosphere Haze",
         exposure = "Exposure", env_diffuse = "Env Diffuse", env_specular = "Env Specular",
         tint_hue = "Tint Hue", tint_strength = "Tint Strength",
         profile = "PROFILE", account_age = "Account Age", days = "days", user_id = "User ID",
@@ -71,7 +71,7 @@ local Locales = {
         bloom = "แสงฟุ้ง", brightness = "ความสว่าง", contrast = "คอนทราสต์", saturation = "ความอิ่มตัวสี",
         bloom_int = "ความเข้ม", bloom_size = "ขนาด", lang = "ภาษา", audio = "ระบบเสียง", audio_toggle = "เสียงประกอบ UI",
         fog = "หมอก", custom_shader = "เชดเดอร์กำหนดเอง", motion_blur = "โมชั่นเบลอ", motion_blur_strength = "ความแรงโมชั่นเบลอ",
-        fog_start = "เริ่มหมอก", fog_end = "สิ้นสุดหมอก", atm_density = "ความหนาแน่นบรรยากาศ", atm_haze = "หมอกในอากาศ",
+        fog_start = "เริ่มหมอก", fog_end = "สิ้นสุดหมอก", render_distance = "ระยะ Render", fog_toggle = "เปิดหมอก", atm_density = "ความหนาแน่นบรรยากาศ", atm_haze = "หมอกในอากาศ",
         exposure = "การรับแสง", env_diffuse = "แสงกระจาย", env_specular = "แสงสะท้อน",
         tint_hue = "เฉดสี", tint_strength = "ความเข้มสี",
         profile = "โปรไฟล์", account_age = "อายุบัญชี", days = "วัน", user_id = "ID ผู้ใช้",
@@ -207,7 +207,7 @@ local Shader = {
     values = {
         brightness = 2, contrast = 0.1, saturation = 0.1, clockTime = 14,
         bloomIntensity = 0.8, bloomSize = 24, bloomThreshold = 0.9,
-        fogStart = 0, fogEnd = 100000, fogHue = 0.55, fogSat = 0.3,
+        fogStart = 0, fogEnd = 100000, fogHue = 0.55, fogSat = 0.3, fogEnabled = true,
         atmDensity = 0.3, atmHaze = 0, atmOffset = 0, atmGlare = 0,
         exposure = 0, envDiffuse = 1, envSpecular = 1,
         tintHue = 0.6, tintStrength = 0
@@ -217,7 +217,7 @@ local Shader = {
 local ShaderDefaults = {
     brightness = 2, contrast = 0.1, saturation = 0.1, clockTime = 14,
     bloomIntensity = 0.8, bloomSize = 24, bloomThreshold = 0.9,
-    fogStart = 0, fogEnd = 100000, fogHue = 0.55, fogSat = 0.3,
+    fogStart = 0, fogEnd = 100000, fogHue = 0.55, fogSat = 0.3, fogEnabled = true,
     atmDensity = 0.3, atmHaze = 0, atmOffset = 0, atmGlare = 0,
     exposure = 0, envDiffuse = 1, envSpecular = 1,
     tintHue = 0.6, tintStrength = 0
@@ -257,13 +257,13 @@ function Shader:apply()
         self.bloom.Threshold = self.values.bloomThreshold
     end
 
-    Lighting.FogStart = self.values.fogStart
-    Lighting.FogEnd = self.values.fogEnd
+    Lighting.FogStart = self.values.fogEnabled and self.values.fogStart or 0
+    Lighting.FogEnd = self.values.fogEnabled and self.values.fogEnd or 100000
     Lighting.FogColor = Color3.fromHSV(self.values.fogHue, self.values.fogSat, 1)
 
     if self.atmosphere then
-        self.atmosphere.Density = self.values.atmDensity
-        self.atmosphere.Haze = self.values.atmHaze
+        self.atmosphere.Density = self.values.fogEnabled and self.values.atmDensity or 0
+        self.atmosphere.Haze = self.values.fogEnabled and self.values.atmHaze or 0
         self.atmosphere.Offset = self.values.atmOffset or 0
         self.atmosphere.Glare = self.values.atmGlare or 0
     end
@@ -863,8 +863,10 @@ local bloomSizeSlider = slider(shaderSettingPage, "bloom_size", 0, 50, Shader.va
 sectionHeader(shaderSettingPage, "fog", Icons.Settings, 11)
 local fogStartSlider = slider(shaderSettingPage, "fog_start", 0, 2000, Shader.values.fogStart, 12, false, function(v) Shader.values.fogStart = v; Shader:apply() end)
 local fogEndSlider = slider(shaderSettingPage, "fog_end", 0, 100000, Shader.values.fogEnd, 13, false, function(v) Shader.values.fogEnd = v; Shader:apply() end)
-local atmDensitySlider = slider(shaderSettingPage, "atm_density", 0, 1, Shader.values.atmDensity, 14, false, function(v) Shader.values.atmDensity = v; Shader:apply() end)
-local atmHazeSlider = slider(shaderSettingPage, "atm_haze", 0, 5, Shader.values.atmHaze, 15, false, function(v) Shader.values.atmHaze = v; Shader:apply() end)
+local renderDistanceSlider = slider(shaderSettingPage, "render_distance", 500, 100000, Shader.values.fogEnd, 14, false, function(v) Shader.values.fogEnd = v; fogEndSlider:SetValue(v); Shader:apply() end)
+local fogToggle = toggle(shaderSettingPage, "fog_toggle", Shader.values.fogEnabled, 15, function(on) Shader.values.fogEnabled = on; Shader:apply() end)
+local atmDensitySlider = slider(shaderSettingPage, "atm_density", 0, 1, Shader.values.atmDensity, 16, false, function(v) Shader.values.atmDensity = v; Shader:apply() end)
+local atmHazeSlider = slider(shaderSettingPage, "atm_haze", 0, 5, Shader.values.atmHaze, 17, false, function(v) Shader.values.atmHaze = v; Shader:apply() end)
 
 -- 🎨 CUSTOM SHADER SECTION
 sectionHeader(shaderSettingPage, "custom_shader", Icons.Shader, 16)
@@ -899,6 +901,9 @@ local resetShaderBtn = button(shaderSettingPage, "reset_shader", Theme.Danger, 2
     bloomSizeSlider:SetValue(24)
     fogStartSlider:SetValue(0)
     fogEndSlider:SetValue(100000)
+    renderDistanceSlider:SetValue(100000)
+    Shader.values.fogEnabled = true
+    fogToggle:SetState(true)
     atmDensitySlider:SetValue(0.3)
     atmHazeSlider:SetValue(0)
     exposureSlider:SetValue(0)
@@ -1144,4 +1149,4 @@ sg.Destroying:Connect(function()
     RunService:UnbindFromRenderStep("MidnightMotionBlur")
 end)
 
-print("[Midnight Glass UI v19] ✨ โหลดเสร็จ! (5 New Presets + Motion Blur + Fog + Custom Shader)")
+print("[Midnight Glass UI v20] ✨ โหลดเสร็จ! (5 New Presets + Motion Blur Trail + Render Distance + Fog + Custom Shader)")
